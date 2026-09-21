@@ -2,93 +2,42 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project Overview
-
-This is a Flask-based web application that displays course information. The application uses a simple MVC-style architecture with Flask handling routing, view functions rendering templates, and a Course model managing course data.
-
-## Development Environment
-
-### Setup
+## Commands
 
 ```bash
-# Windows
-python -m venv venv
-venv\Scripts\activate
-
-# Unix/Mac
-python -m venv venv
-source venv/bin/activate
-
 # Install dependencies
-pip install -r requirements.txt
-```
+uv pip install -r requirements.txt
 
-### Running the Application
-
-```bash
+# Run the app (serves at http://127.0.0.1:5000)
 python src/app.py
-```
 
-The application will be available at `http://127.0.0.1:5000`
-
-### Running Tests
-
-```bash
 # Run all tests
 python -m unittest discover -s tests
 
-# Run a specific test file
-python -m unittest tests.test_app
-
-# Run a specific test case
+# Run a single test
 python -m unittest tests.test_app.AppTestCase.test_index
 ```
 
+There is no linter or formatter configured in this repo.
+
 ## Architecture
 
-### Application Structure
+Minimal Flask app with a manual routing layer (no blueprints):
 
-The application follows a modular Flask design:
+- `src/app.py` — creates the `Flask` app and registers routes via `app.add_url_rule`, mapping `/` and `/course/<course_id>` to view functions imported from `views.py`. This is the entry point (`python src/app.py`).
+- `src/views.py` — view functions (`index`, `course`) that render templates. `course(course_id)` renders `course.html` but currently only passes `course_id` through — it does not look up a `Course` object from `models.py`, so `course.html`'s references to `course.title`, `course.description`, etc. will not resolve to real data as-is.
+- `src/models.py` — plain Python `Course` class plus a hardcoded in-memory `courses` list (no database/ORM). Not currently wired into `views.py`.
+- `src/templates/` — Jinja templates, all broken/in-progress; do not copy their patterns as-is:
+  - `layout.html` is meant to be the shared base template (`{% block content %}`) but its `<body>` has literal `...existing code...` placeholder text and a block of raw CSS pasted directly into the HTML (duplicating rules that already exist in `styles.css`) before the actual header/nav/footer markup — treat it as corrupted, not a working layout.
+  - `index.html` pulls in the base via `{% include 'layout.html' %}` instead of `{% extends %}`, so it inherits `layout.html`'s corrupted content inline rather than using `layout.html`'s `content` block.
+  - `course.html` places `{% extends 'layout.html' %}` after its own `<head>` markup rather than as the first line, which is invalid Jinja template inheritance.
+  - The three templates use inconsistent inheritance approaches (`include` vs. misplaced `extends`) and neither matches `layout.html`'s intended `block content` design.
+- `src/static/css/styles.css` — stylesheet referenced via `url_for('static', ...)`. Also partially duplicated (with different values) inline inside `layout.html`'s body — see above.
+- `tests/test_app.py` — uses `unittest` + Flask's `test_client()`. It inserts `src/` onto `sys.path` manually (there's no package structure / `src` layout install), so tests import `app` directly rather than via a package path.
 
-- **src/app.py**: Application entry point and Flask configuration. Routes are registered using `add_url_rule()` rather than decorators, which allows views to remain decoupled from Flask.
-- **src/views.py**: View functions that handle HTTP requests and return rendered templates. Views are pure functions that don't depend on Flask decorators.
-- **src/models.py**: Data models (currently in-memory Course objects stored in a list). No database backend - all course data is hardcoded.
-- **src/templates/**: Jinja2 HTML templates with inheritance structure (layout.html as base)
-- **src/static/css/**: CSS stylesheets for the application
+## Repository name
 
-### Key Design Patterns
+Directory is `course-explainer-app` but is checked out on git branch `starter-template` — treat this as a scaffold-stage project, not a finished app.
 
-1. **Separation of concerns**: Routes (app.py), view logic (views.py), and data (models.py) are separated into distinct modules.
-2. **Template inheritance**: Templates use Jinja2's extends/block pattern with layout.html as the base template.
-3. **Manual route registration**: Routes are registered with `add_url_rule()` instead of `@app.route()` decorators, allowing view functions to be imported and registered separately.
-
-### Data Model
-
-- Course data is stored in-memory as a list of Course objects in models.py
-- No database or persistence layer exists
-- To add new courses, modify the `courses` list in models.py
-
-## Important Notes
-
-- The views.py module imports only `render_template` from Flask, maintaining loose coupling
-- Course IDs in URLs are currently just passed to templates but not used to look up actual Course objects
-- The .env file contains Flask configuration (FLASK_APP and FLASK_ENV)
-- Virtual environment (venv/) should not be committed to version control
-
-## Development Workflow
-
-### Add Unit Tests
-
-- Whenever you add any changes add unit tests and run and make sure the tests passes.
-
-### Verify Changes with Playwright (MANDATORY)
-
-**After implementing any new feature, you MUST:**
-
-1. Start the Flask application (if not already running - `python src/app.py`)
-2. Use the Playwright MCP tool to connect to the application at `http://127.0.0.1:5000`
-3. Navigate to and interact with the new feature to verify it works correctly
-4. Take a screenshot of the working feature
-5. Save the screenshot in the `test-output/` folder with a descriptive filename (e.g., `feature-name-verification-YYYY-MM-DD.png`)
-
-This step ensures that all features are visually verified and provides documentation of the working state of the application.
+## Add Unit tests
+- Whenever you add any changes add unit tests and run and make sure the tests pass.
