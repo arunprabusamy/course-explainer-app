@@ -4,91 +4,56 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a Flask-based web application that displays course information. The application uses a simple MVC-style architecture with Flask handling routing, view functions rendering templates, and a Course model managing course data.
+A small Flask app (Flask 3.1) that lists courses, shows a detail page per course, and has a contact form. No database: all data lives in memory in `src/models.py`.
 
-## Development Environment
+## Commands
 
-### Setup
+Run everything from the repository root (`course-explainer-app/`).
 
 ```bash
-# Windows
+# Setup
 python -m venv venv
-venv\Scripts\activate
-
-# Unix/Mac
-python -m venv venv
-source venv/bin/activate
-
-# Install dependencies
+venv\Scripts\activate          # Windows  (Unix: source venv/bin/activate)
 pip install -r requirements.txt
-```
 
-### Running the Application
-
-```bash
+# Run the app (debug mode) at http://127.0.0.1:5000
 python src/app.py
+
+# Tests (unittest, no pytest)
+python -m unittest discover -s tests                                  # all
+python -m unittest tests.test_app                                     # one file
+python -m unittest tests.test_app.AppTestCase.test_contact_page_loads # one test
 ```
 
-The application will be available at `http://127.0.0.1:5000`
-
-### Running Tests
-
-```bash
-# Run all tests
-python -m unittest discover -s tests
-
-# Run a specific test file
-python -m unittest tests.test_app
-
-# Run a specific test case
-python -m unittest tests.test_app.AppTestCase.test_index
-```
+There is no linter or build step configured.
 
 ## Architecture
 
-### Application Structure
-
-The application follows a modular Flask design:
-
-- **src/app.py**: Application entry point and Flask configuration. Routes are registered using `add_url_rule()` rather than decorators, which allows views to remain decoupled from Flask.
-- **src/views.py**: View functions that handle HTTP requests and return rendered templates. Views are pure functions that don't depend on Flask decorators.
-- **src/models.py**: Data models (currently in-memory Course objects stored in a list). No database backend - all course data is hardcoded.
-- **src/templates/**: Jinja2 HTML templates with inheritance structure (layout.html as base)
-- **src/static/css/**: CSS stylesheets for the application
-
-### Key Design Patterns
-
-1. **Separation of concerns**: Routes (app.py), view logic (views.py), and data (models.py) are separated into distinct modules.
-2. **Template inheritance**: Templates use Jinja2's extends/block pattern with layout.html as the base template.
-3. **Manual route registration**: Routes are registered with `add_url_rule()` instead of `@app.route()` decorators, allowing view functions to be imported and registered separately.
-
-### Data Model
-
-- Course data is stored in-memory as a list of Course objects in models.py
-- No database or persistence layer exists
-- To add new courses, modify the `courses` list in models.py
-
-## Important Notes
-
-- The views.py module imports only `render_template` from Flask, maintaining loose coupling
-- Course IDs in URLs are currently just passed to templates but not used to look up actual Course objects
-- The .env file contains Flask configuration (FLASK_APP and FLASK_ENV)
-- Virtual environment (venv/) should not be committed to version control
+- **Flat imports from `src/`**: `app.py` does `from views import ...` and `views.py` does `from models import ...` (no package). That is why the app must be started as `python src/app.py`, and why `tests/test_app.py` inserts `src/` into `sys.path` before `from app import app`. New test files need the same `sys.path` line.
+- **Routing is in `app.py`, logic in `views.py`**: routes are registered with `app.add_url_rule(path, endpoint=..., view_func=...)`, not `@app.route` decorators. Adding a page means a function in `views.py`, a `add_url_rule` line in `app.py` (pass `methods=['GET', 'POST']` for forms), and a template.
+- **Routes**:
+  - `/` → `index`: renders `index.html` with the `courses` list.
+  - `/course/<course_id>` → `course`: `course_id` is a **1-based index** into `models.courses` (`/course/1` is the first course). Out of range returns a plain-text 404. A non-numeric id is not handled: `int()` raises and gives a 500.
+  - `/contact` (GET/POST) → `contact`: server-side validation (name required, email regex, address at least 10 chars). On error it re-renders `contact.html` with an `errors` dict plus the submitted values; on success it renders with `success=True` and only `print`s the submission (nothing is stored or sent). Tests assert on the exact error strings, so changing a message means changing the tests.
+- **Data**: `Course(title, description, instructor, duration, topics)` objects in the module-level `courses` list. Adding a course = appending to that list; its URL is determined by its position, so reordering changes URLs.
+- **Templates**: Jinja2, all extend `src/templates/layout.html`. Styles are in `src/static/css/styles.css`; the design tokens to follow are in `.claude/skills/ui-designer/references/design-system.md`.
 
 ## Development Workflow
 
-### Add Unit Tests
+- After any change, add or update unit tests in `tests/test_app.py` and make sure the whole suite passes.
+- **Visual verification with Playwright is mandatory for new features**: start the app (`python src/app.py`), use the Playwright MCP tool against `http://127.0.0.1:5000`, exercise the feature, and save a screenshot to `test-output/` (create it if missing) named like `feature-name-verification-YYYY-MM-DD.png`.
 
-- Whenever you add any changes add unit tests and run and make sure the tests passes.
+### Project Claude tooling (`.claude/`)
 
-### Verify Changes with Playwright (MANDATORY)
+- `/implement_ui_user_story <story>`: design (`ux-design-planner` agent, waits for "Ready for coding.") → implement + unit tests → visual verification. The command and the agent's examples call the verifier `feature-verifier`, but the agent actually defined is **`ui-testing-agent`**; use that name.
+- `ui-designer` skill: for styling/layout work; starts the app with its `scripts/run_and_verify.py` and takes a "before" screenshot first.
+- `/explain_this_file`: explains a file in plain language, pulling context from a Jira ticket (needs a Jira connection).
 
-**After implementing any new feature, you MUST:**
+### CI
 
-1. Start the Flask application (if not already running - `python src/app.py`)
-2. Use the Playwright MCP tool to connect to the application at `http://127.0.0.1:5000`
-3. Navigate to and interact with the new feature to verify it works correctly
-4. Take a screenshot of the working feature
-5. Save the screenshot in the `test-output/` folder with a descriptive filename (e.g., `feature-name-verification-YYYY-MM-DD.png`)
+`.github/workflows/claude.yml` runs Claude Code when `@claude` is mentioned on issues/PRs; `claude-code-review.yml` reviews every PR using this CLAUDE.md. Neither runs the tests.
 
-This step ensures that all features are visually verified and provides documentation of the working state of the application.
+## Notes
+
+- The README mentions a `.env` file (FLASK_APP/FLASK_ENV). It is gitignored and not needed when the app is started with `python src/app.py`.
+- `test-output/` is **not** in `.gitignore`, so screenshots will show up in `git status`.
