@@ -49,9 +49,9 @@ There is no linter or build step configured.
 
 ### Project Claude tooling (`.claude/`)
 
-- `/implement_ui_user_story <story>`: design (`ux-design-planner` agent, waits for "Ready for coding.") → implement + unit tests → visual verification. The command and the agent's examples call the verifier `feature-verifier`, but the agent actually defined is **`ui-testing-agent`**; use that name.
+- `/implement_ui_user_story <story>`: design (`ux-design-planner` agent, waits for "Ready for coding.") → implement + unit tests → visual verification (`ui-testing-agent`).
 - `ui-designer` skill: for styling/layout work; starts the app with its `scripts/run_and_verify.py` and takes a "before" screenshot first. Run the script from the repo root as `python .claude/skills/ui-designer/scripts/run_and_verify.py`; the relative path in SKILL.md doesn't work.
-- `/explain_this_file`: explains a file in plain language, pulling context from a Jira ticket (needs a Jira connection).
+- `/explain_this_file <file> [jira-ticket]`: explains a file in plain language; the ticket is optional and needs a Jira connection.
 
 ### CI
 
