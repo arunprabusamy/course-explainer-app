@@ -26,7 +26,11 @@ class AppTestCase(unittest.TestCase):
     def test_course(self):
         response = self.app.get('/course/1')
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'Course Details', response.data)
+        self.assertIn(b'<title>Introduction to Python - Course Explainer</title>', response.data)
+        self.assertIn(b'Instructor: John Doe', response.data)
+        self.assertIn(b'Control Structures', response.data)
+        # The page must be a single HTML document (nothing before {% extends %})
+        self.assertEqual(response.data.count(b'<!DOCTYPE html>'), 1)
 
     def test_golang_course(self):
         response = self.app.get('/course/4')

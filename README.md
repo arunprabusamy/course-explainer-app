@@ -43,12 +43,28 @@ course-explainer-app
 
    ```
    python -m venv venv
-   source venv/bin/activate  # On Windows use `venv\Scripts\activate`
    ```
 
-3. Install the required packages:
+3. Activate the virtual environment:
+
+   **Windows PowerShell**
+   ```powershell
+   .\venv\Scripts\Activate.ps1
    ```
-   uv pip install -r requirements.txt
+
+   **Windows Command Prompt**
+   ```bat
+   venv\Scripts\activate.bat
+   ```
+
+   **macOS/Linux**
+   ```bash
+   source venv/bin/activate
+   ```
+
+4. Install the required packages:
+   ```
+   pip install -r requirements.txt
    ```
 
 ## Usage
